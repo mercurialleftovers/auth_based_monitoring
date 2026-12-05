@@ -2,8 +2,9 @@ from typing import Annotated
 from collections.abc import Sequence
 import random
 
-from fastapi import Cookie, FastAPI, Response, status, Depends, APIRouter
+from fastapi import Cookie, FastAPI, Response, status, Depends, APIRouter, Request
 from fastapi.exceptions import HTTPException
+from fastapi.responses import HTMLResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -22,7 +23,6 @@ from app.schemas import (
 )
 
 from app.models import (
-    get_db_session,
     UserModel,
 )
 from app.enums import (
@@ -31,37 +31,16 @@ from app.enums import (
 
 
 # UserModel dependency
-def get_current_user(
-    access_token: Annotated[str | None, Cookie()],
-    db_session: Annotated[
-        Session, Depends(get_db_session)
-    ],  # TODO(bader): would fastapi knows to use the same instance of Session ?
-) -> None | UserModel:
-    """
-    returns the current logged in used if the access_token exists and is verified, otherwise None
-    Args:
-         access_token: Annotated[str, Cookie()]
-     Returns:
-         UserModel if access_token is verified, otherwise None
-    """
-    if not access_token:
-        return None
-
-    decoded_token: AccessToken | None = decode_access_token(access_token)
-    if not decoded_token:
-        return None
-
-    user: UserModel | None = db_session.execute(
-        select(UserModel).where(UserModel.username == decoded_token.username)
-    ).scalar_one_or_none()
-
-    return user
-
+from app.dependencies import (
+    get_db_session,
+    get_current_user,
+    templates,
+)
 
 router = APIRouter()  # TODO(bader): prefix should be appended from main.py
 
 
-@router.post("/login", tags=["users", "authentication"])
+@router.post("/login", tags=["users", "auth"])
 def login_user(
     response: Response,
     user: UserLoginRequest,
@@ -97,7 +76,7 @@ def login_user(
     )
 
 
-@router.post("/create", tags=["users", "authentication"])
+@router.post("/create", tags=["users", "auth"], name="register_user_api")
 def create_user(
     user: UserCreateRequest,
     db_session: Annotated[Session, Depends(get_db_session)],
@@ -123,6 +102,16 @@ def create_user(
             detail=f"user with email {user.email} exists",
         )
 
+    # checking if user wants to be admin, meanwhile there is an admin
+    admin_search_query = select(UserModel).where(UserModel.role == Role.ADMIN)
+    admin_found: UserModel | None = db_session.execute(
+        admin_search_query
+    ).scalar_one_or_none()
+    if admin_found:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="there can only be one admin! and it's not you.",
+        )
     # user is verified, and has unique relevant attributes, adding it to db:
     db_session.add(
         UserModel(
@@ -135,7 +124,7 @@ def create_user(
     return UserCreateResponse(**user.model_dump())
 
 
-@router.get("/profile", tags=["users", "authentication"])
+@router.get("/profile", tags=["users", "auth"])
 def get_my_profile(
     currentUser: Annotated[UserModel, Depends(get_current_user)],
 ) -> UserCreateResponse:
@@ -147,13 +136,48 @@ def get_my_profile(
     return UserCreateResponse.from_orm(currentUser)
 
 
-@router.get("/all", tags=["debug", "users"])
+@router.get("/login", tags=["users", "auth"])
+def login_view(
+    currentUser: Annotated[UserModel, Depends(get_current_user)],
+    req: Request,
+) -> HTMLResponse:
+    return templates.TemplateResponse(
+        name="user_login.html",
+        request=req,
+        context={"current_user": currentUser, "title": "User Login"},
+    )
+
+
+@router.get("/register", tags=["users", "auth"], name="register_user_view")
+def register_view(
+    currentUser: Annotated[UserModel, Depends(get_current_user)],
+    req: Request,
+) -> HTMLResponse:
+    return templates.TemplateResponse(
+        name="user_register.html",
+        request=req,
+        context={"current_user": currentUser, "title": "User Register"},
+    )
+
+
+@router.get("/all", tags=["users", "auth"], name="users_view")
 def get_all_users(
     db_session: Annotated[Session, Depends(get_db_session)],
-):
+    req: Request,
+    user: Annotated[UserModel | None, Depends(get_current_user)] = None,
+) -> HTMLResponse:
+    if not user or not user.role == Role.ADMIN:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="you are not an admin."
+        )
+
     get_all_users_query = select(UserModel)
     users: Sequence[UserModel] = db_session.execute(get_all_users_query).scalars().all()
-    return users
+    return templates.TemplateResponse(
+        name="users_view.html",
+        request=req,
+        context={"users": users, "title": "users dashboard"},
+    )
 
 
 @router.get("/populate/{number}", tags=["debug", "users"])
@@ -170,15 +194,3 @@ def populate_users(
                 role=random.choice(list(Role)),
             )
         )
-
-
-@router.get("/cookie_exists", tags=["cookies_debug"])
-def get_my_cookie(access_token: Annotated[str | None, Cookie()] = None):
-    return {"cookie": access_token}
-
-
-@router.get("/decode", tags=["cookies_debug"])
-def decode_my_cookie(access_token: Annotated[str | None, Cookie()] = None):
-    if access_token:
-        return {"cookie": decode_access_token(access_token)}
-    return {"cookie": access_token}

@@ -1,5 +1,17 @@
 from enum import StrEnum
 
+"""
+for near-future role-base authorization:
+    Role enums must reflect a hierarchy and thus must be of type int, so that you can do things such as:
+    if user.role > Role.TECHNICIAN:
+        session.delete(devce)
+
+    # for the front end, you can do:
+    <select>
+        <option value="{{Role.TECHNICIAN}}">{{str(Role.TECHNICIAN)}}</option>
+    </select>
+"""
+
 
 class DeviceType(StrEnum):
     MOTOR = "MOTOR"
@@ -26,11 +38,13 @@ class SensorType(StrEnum):
 
 
 class Role(StrEnum):
+    # TODO(bader): turn to int based, and look up how to get entry name as str for <select><option>stuff
     TECHNICIAN = "TECHNICIAN"
     ENGINEER = "ENGINEER"
     OPERATOR = "OPERATOR"
-    SUPERVISOR = "SUPERVISOR"
     INTERN = "INTERN"
+    SUPERVISOR = "SUPERVISOR"
+    ADMIN = "ADMIN"
 
 
 class EventType(StrEnum):

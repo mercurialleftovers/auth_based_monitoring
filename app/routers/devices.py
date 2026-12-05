@@ -2,32 +2,28 @@ from typing import Annotated, Any
 from collections.abc import Sequence
 
 from fastapi import (
-    Cookie,
-    FastAPI,
-    Response,
     status,
     Depends,
     APIRouter,
     WebSocket,
     WebSocketException,
+    UploadFile,
+    Form,
+    Request,
 )
 from fastapi.exceptions import HTTPException
 from fastapi.websockets import WebSocketDisconnect
+from fastapi.responses import HTMLResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.auth import (
-    decode_access_token,
-)
 from app.schemas import (
-    AccessToken,
     DeviceCreateRequest,
     DeviceCreateResponse,
     Sample,
 )
 
 from app.models import (
-    get_db_session,
     DeviceModel,
     UserModel,
 )
@@ -47,12 +43,19 @@ from app.routers.users import (
     get_current_user,
 )  # dependency needed for session management
 
+from app.dependencies import (
+    get_current_user,
+    get_image_data,
+    get_db_session,
+    templates,
+)
+
 
 def get_current_device(
     tag: str,
     db_session: Annotated[Session, Depends(get_db_session)],
 ) -> DeviceModel | None:
-    """return a DeviceModel (device) if the tag is supplied and exists, otherwise None
+    """return a DeviceModel if the tag:str is supplied and exists in the database, otherwise None
     Args:
         tag: str
     Returns:
@@ -68,13 +71,12 @@ def get_current_device(
 router = APIRouter()  # TODO(bader): prefix should be appended from main.py
 
 
-@router.post("/create", tags=["devices", "authentication"])
+@router.post("/create", tags=["devices"], name="register_device_api")
 def create_device(
     device: DeviceCreateRequest,
     db_session: Annotated[Session, Depends(get_db_session)],
     user: Annotated[UserModel | None, Depends(get_current_user)] = None,
 ) -> DeviceCreateResponse:
-    # checking if a user is logged in:
     if not user:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -116,8 +118,18 @@ def create_device(
         )
     )
 
-    return DeviceCreateResponse(
-        {**device.model_dump(), "has_image": bool(device.image)}
+    # {**device.model_dump(), "has_image": bool(device.image)}
+    return DeviceCreateResponse(**device.model_dump())
+
+
+@router.get("/register", name="register_device_view")
+def register_device_view(
+    req: Request,
+):
+    return templates.TemplateResponse(
+        name="device_register.html",
+        context={"title": "add a device"},
+        request=req,
     )
 
 
@@ -141,12 +153,34 @@ def get_my_profile(
     return DeviceCreateResponse.from_orm(device)
 
 
-@router.get("/all", tags=["debug", "devices"])
+@router.get("/all", tags=["devices", "authentication"], name="devices_view")
 def get_all_devices(
     db_session: Annotated[Session, Depends(get_db_session)],
-):
+    req: Request,
+    currentUser: Annotated[UserModel | None, Depends(get_current_user)] = None,
+) -> HTMLResponse:
+    if not currentUser:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="you are not logged in"
+        )
+
     get_all_devices_query = select(UserModel)
     devices: Sequence[UserModel] = (
+        db_session.execute(get_all_devices_query).scalars().all()
+    )
+    return templates.TemplateResponse(
+        name="devices_view.html",
+        context={"devices": devices, "title": "devices dashboard"},
+        request=req,
+    )
+
+
+@router.get("/all_noauth", tags=["debug", "devices"])
+def get_all_devices_noauth(
+    db_session: Annotated[Session, Depends(get_db_session)],
+):
+    get_all_devices_query = select(DeviceModel)
+    devices: Sequence[DeviceModel] = (
         db_session.execute(get_all_devices_query).scalars().all()
     )
     return devices
@@ -166,7 +200,7 @@ def populate_devices(
                 tag=f"device_tag_{i}",
                 department=random.choice(list(Department)),
                 category=random.choice(list(DeviceType)),
-                has_image=False,
+                # has_image=False,
             )
         )
 
@@ -176,14 +210,14 @@ def submit_sample(
     tag: str,
     sample: Sample,
     device: Annotated[DeviceModel | None, Depends(get_current_device)] = None,
-    # user: Annotated[UserModel | None, Depends(get_current_user)] = None,
+    user: Annotated[UserModel | None, Depends(get_current_user)] = None,
 ):
-    # if not device:
-    #     raise HTTPException(
-    #         status_code=status.HTTP_403_FORBIDDEN,
-    #         detail=f"device with tag {tag} unknown.",
-    #     )
-    return {}
+    if not device:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"device with tag {tag} unknown.",
+        )
+    return device.name
 
 
 import asyncio

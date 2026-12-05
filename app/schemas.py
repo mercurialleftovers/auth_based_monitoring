@@ -33,9 +33,8 @@ class UserCreateResponse(Model):
 
 
 class AccessToken(Model):
-    # userId: int
     username: str
-    exp: datetime = datetime.utcnow() + timedelta(minutes=60)
+    exp: datetime = datetime.utcnow() + timedelta(days=7)
 
 
 class DeviceCreateRequest(Model):
@@ -43,7 +42,9 @@ class DeviceCreateRequest(Model):
     tag: str
     category: DeviceType
     department: Department
-    image: UploadFile | None = None
+    # image: UploadFile | None = None
+    # until I move from json to mutlipart/form-data
+    # also, image uploads are done independently through a dependency
 
 
 class DeviceCreateResponse(Model):

@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class ="userList p-1 grid sm:grid-cols-2 gap-2 w-full h-full">
+	{%for role in roles %}
+	<div class="roleContainer flex flex-col items-center border rounded gap-2">
+		<h2 class="text-center text-4xl block col-span-2 h-fit">
+			{{emojis[role]}} {{role.value}}S
+		</h2>
+				{% for user in users %}
+					{% if user.role == role %}
+					<div class="userCard flex flex-wrap p-2 w-full" id="user_{{user.id}}">
+						<!-- name and username + pic -->
+						<div class = "userContainer border rounded p-2 gap-1 flex w-full">
+							<div class="flex gap-1 items-center">
+								{% if user.profile_picture %}
+									<img class="w-24 h-24 rounded-full border p-1 mx-2" src="{{url_for('static', path='images/profile_pictures')}}/{{user.profile_picture}}"  alt="{{user.username}}'s profile pic'"/>
+								{%else%}
+									<img class="w-24 h-24 rounded-full border p-1 mx-2" src="{{url_for('static', path='images/default_pictures')}}/user.svg"  alt="{{user.username}}'s profile pic'"/>
+								{% endif %}
+							</div>
+							<div class="flex flex-col gap-1">
+								<span class="text-2xl fullname">{{user.firstname}} {{user.lastname}}</span>
+								<span class="text-gray-600 text-xl username">@{{user.username}}</span>
+								<span class="text-xl">{{user.role.value}} @ ADE</span>
+							</div>
+						</div>
+					</div>
+					<!-- end of user card -->
+					{% endif %}
+				{% endfor %}
+		</div>
+	{% endfor %}
+</div>
+<script>
+
+	// here you define the html elements that you use to conduct searching and filtering
+	window.parentContainerClassName = ".userCard";
+	window.primarySearchClass = ".fullname";
+	window.secondarySearchClass = ".username";
+</script>
+<script src="{{url_for('static', path='js/search.js')}}"></script>
+{% endblock %}

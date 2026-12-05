@@ -1,15 +1,10 @@
 from sqlalchemy import create_engine
-from sqlalchemy.orm import Session, Mapped, mapped_column, sessionmaker, DeclarativeBase
-from app.enums import Role, DeviceType
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
+from app.enums import Department, DeviceType, Role
 
 engine = create_engine("sqlite:///./database.db")
 SessionLocal = sessionmaker(bind=engine)
-
-
-def get_db_session():
-    with SessionLocal() as session, session.begin():
-        yield session
 
 
 class Model(DeclarativeBase):
@@ -34,6 +29,7 @@ class DeviceModel(Model):
     name: Mapped[str] = mapped_column(unique=True)
     tag: Mapped[str] = mapped_column(unique=True, index=True)
     category: Mapped[DeviceType] = mapped_column()
+    department: Mapped[Department] = mapped_column()
     # added_by: Mapped[UserModel] = relation(back_populates(UserModel.devices))
     # created_at: Mapped[datetime] = mapped_column(default=datetime.utcnow)
 
