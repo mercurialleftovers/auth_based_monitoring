@@ -29,7 +29,7 @@
 	</select>
 
 	<div class="col-span-2 flex flex-col items-center border rounded p-2 gap-2">
-		<input name="profile_picture" type="file" accept="image/*" value="choose a picture" class="border border-black rounded p-1 hover:bg-orange-200 hover:text-orange-200 hover:mouse:hand h-40 w-40 text-white bg-contain" style="background-image: url({{url_for('static', path='images/default/user.svg')}})"/>
+		<input name="image" type="file" accept="image/*" value="choose a picture" class="border border-black rounded p-1 hover:bg-orange-200 hover:text-orange-200 hover:mouse:hand h-40 w-40 text-white bg-contain bg-no-repeat bg-center" style="background-image: url({{url_for('static', path='images/default/user.svg')}})"/>
 		<div class="selectFileButton border rounded p-2 hover:bg-green-200 hover:mouse:pointer w-full text-center">📷 image here</div>
 	</div>
 

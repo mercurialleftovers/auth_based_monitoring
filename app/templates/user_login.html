@@ -1,1 +1,16 @@
-user login
+{% extends "base.html" %}
+
+{% block content %}
+
+<form action="{{url_for('user_login_api')}}" method="post" enctype="multipart/form-data" class="border rounded p-8 m-4 grid sm:grid-cols-2 items-center justify-center gap-4">
+	<label for="username">🔗username</label>
+	<input name="username" class="px-2 border rounded">
+
+	<label for="password">🔑password</label>
+	<input name="password" type="password" class="px-2 border rounded">
+
+	<input type="submit" value="🔓login" class="border rounded p-1 bg-blue-200 col-span-2">
+</form>
+<script src="{{url_for('static', path='js/form.js')}}"></script>
+
+{% endblock %}

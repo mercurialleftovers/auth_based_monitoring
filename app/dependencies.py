@@ -1,8 +1,8 @@
 import re
 from collections.abc import Generator
-from typing import Annotated
+from typing import Annotated, BinaryIO
 
-from fastapi import Cookie, Depends, UploadFile
+from fastapi import Cookie, Depends, UploadFile, Form
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -39,18 +39,18 @@ def get_db_session() -> Generator[Session]:
 
 def get_image_data(
     image: UploadFile | None = None,
-) -> tuple[str, bytes] | None:
+) -> tuple[str, BinaryIO] | None:
     """extracts and returns the image file data (bytes) and extension, else None
     the DeviceModel should have a helper method to fetch the device relative address to be combined with url_folr('static', path={{relative_path_here}})
     Args:
         image:UploadFile | None
     Returns:
-        Tuple[str, bytes] | None
+        Tuple[str, BinaryIO] | None
     """
     # TODO(bader): since you extracted the extension using regex, use it to check if it is within acceptable constants.ACCEPTABLE_IMAGE_EXTENSIONS
     # TODO(bader): the user can upload any file name, use bytes-level file-type validation as well as size limits
     if image:
-        print(type(image.file.read()))
+        # print(type(image.file.read()))
         raw_regex = r"(\w+)\.([\w|\d]{3,10}$)"
         if (
             image.filename
@@ -58,9 +58,9 @@ def get_image_data(
             match = re.compile(raw_regex).search(image.filename)
             if match:
                 _, extension = match.group(1, 2)
-                print(f"the user uploaded {_}.{extension}")
-                return (extension, image.file.read())
+                return (extension, image.file)
 
+    print("the user uploaded None")
     return None
 
 

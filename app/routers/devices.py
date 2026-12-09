@@ -1,4 +1,4 @@
-from typing import Annotated, Any
+from typing import Annotated, Any, BinaryIO
 from collections.abc import Sequence
 
 from fastapi import (
@@ -31,10 +31,12 @@ from app.models import (
 from app.enums import (
     Department,
     DeviceType,
+    Role,
 )
 
 from app.constants import (
     WS_TIMEOUT,
+    DIRS,
 )
 
 
@@ -73,9 +75,10 @@ router = APIRouter()  # TODO(bader): prefix should be appended from main.py
 
 @router.post("/create", tags=["devices"], name="register_device_api")
 def create_device(
-    device: DeviceCreateRequest,
+    device: Annotated[DeviceCreateRequest, Form()],
     db_session: Annotated[Session, Depends(get_db_session)],
     user: Annotated[UserModel | None, Depends(get_current_user)] = None,
+    image: Annotated[tuple[str, BinaryIO] | None, Depends(get_image_data)] = None,
 ) -> DeviceCreateResponse:
     if not user:
         raise HTTPException(
@@ -109,16 +112,26 @@ def create_device(
             detail=f"device tag {device.tag} not unique",
         )
 
-    db_session.add(
-        DeviceModel(
-            name=device.name,
-            tag=device.tag,
-            department=device.department,
-            category=device.category,
-        )
+    device_model = DeviceModel(
+        name=device.name,
+        tag=device.tag,
+        department=device.department,
+        category=device.category,
     )
 
-    # {**device.model_dump(), "has_image": bool(device.image)}
+    if image:  # image when it comes to the device should be named: f"{device.id}.{ext}"
+        filename = f"{device_model.tag}.{image[0]}"
+        filepath: str = f"{DIRS.DEFAULT_DEVICE_IMAGE_FOLDER}/{filename}"
+        print(f"file address: {filepath}")
+        with open(filepath, "wb") as fh:
+            image[1].seek(0)
+            fh.write(image[1].read())
+            device_model.image_filename = filename
+
+    db_session.add(device_model)
+    # TODO(bader): I believe id's are assigned at the very last step, flushing, which happens after the route handler goes out of scope as per the dependency injection pattern (get_db_session)
+    # TODO(bader): we can use tags, but they must then be like usernames, continuous, with no spaces, AND valid as filenames
+
     return DeviceCreateResponse(**device.model_dump())
 
 
@@ -128,7 +141,11 @@ def register_device_view(
 ):
     return templates.TemplateResponse(
         name="device_register.html",
-        context={"title": "add a device"},
+        context={
+            "title": "add a device",
+            "departments": list(Department),
+            "categories": list(DeviceType),
+        },
         request=req,
     )
 
@@ -163,9 +180,13 @@ def get_all_devices(
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN, detail="you are not logged in"
         )
+    # if currentUser.role != Role.ADMIN:
+    #     raise HTTPException(
+    #         status_code=status.HTTP_403_FORBIDDEN, detail="you are not admin"
+    #     )
 
-    get_all_devices_query = select(UserModel)
-    devices: Sequence[UserModel] = (
+    get_all_devices_query = select(DeviceModel)
+    devices: Sequence[DeviceModel] = (
         db_session.execute(get_all_devices_query).scalars().all()
     )
     return templates.TemplateResponse(
@@ -219,6 +240,8 @@ def submit_sample(
         )
     return device.name
 
+
+# === WebSocket stuff ===
 
 import asyncio
 

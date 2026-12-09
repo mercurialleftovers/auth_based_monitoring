@@ -1,8 +1,18 @@
-from typing import Annotated
+from typing import Annotated, BinaryIO
 from collections.abc import Sequence
 import random
 
-from fastapi import Cookie, FastAPI, Response, status, Depends, APIRouter, Request
+from fastapi import (
+    Cookie,
+    FastAPI,
+    Response,
+    status,
+    Depends,
+    APIRouter,
+    Request,
+    Form,
+    UploadFile,
+)
 from fastapi.exceptions import HTTPException
 from fastapi.responses import HTMLResponse
 from sqlalchemy import select
@@ -11,7 +21,6 @@ from sqlalchemy.orm import Session
 from app.auth import (
     create_access_token,
     hash_password,
-    decode_access_token,
     verify_password,
 )
 from app.schemas import (
@@ -30,20 +39,25 @@ from app.enums import (
 )
 
 
-# UserModel dependency
 from app.dependencies import (
     get_db_session,
     get_current_user,
+    get_image_data,
     templates,
+)
+
+from app.constants import (
+    DIRS,
+    ROLE_EMOJIS,
 )
 
 router = APIRouter()  # TODO(bader): prefix should be appended from main.py
 
 
-@router.post("/login", tags=["users", "auth"])
+@router.post("/login", tags=["users", "auth"], name="user_login_api")
 def login_user(
     response: Response,
-    user: UserLoginRequest,
+    user: Annotated[UserLoginRequest, Form()],
     db_session: Annotated[Session, Depends(get_db_session)],
 ) -> UserLoginResponse:
     # fetchgin user from db
@@ -69,17 +83,20 @@ def login_user(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail=f"password for {user.username} is wrong",
             )
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"user '{user.username}' not found ",
+        )
 
-    raise HTTPException(
-        status_code=status.HTTP_404_NOT_FOUND,
-        detail=f"username {user.username} not found",
-    )
+    return UserLoginResponse.from_orm(user_found)
 
 
 @router.post("/create", tags=["users", "auth"], name="register_user_api")
 def create_user(
-    user: UserCreateRequest,
+    user: Annotated[UserCreateRequest, Form()],
     db_session: Annotated[Session, Depends(get_db_session)],
+    image: Annotated[tuple[str, BinaryIO] | None, Depends(get_image_data)] = None,
 ) -> UserCreateResponse:
     # checking if username exists already:
     user_search_query = select(UserModel).where(UserModel.username == user.username)
@@ -112,15 +129,38 @@ def create_user(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="there can only be one admin! and it's not you.",
         )
-    # user is verified, and has unique relevant attributes, adding it to db:
-    db_session.add(
-        UserModel(
-            username=user.username,
-            email=user.email,
-            hashed_password=hash_password(user.password),
-        )
+
+    # user is the pydantic model
+    # UserModel is the sqlalchemy model (DeclarativeBase)
+    # TODO(bader): come back to this please
+    # method 1: (semi-manual), NOTE: this errors out, as extra fields in the pydantic model don't exist in sqlalchemy model
+    # user_model: UserModel = UserModel(
+    #     **{**user.model_dump(), "hashed_password": hash_password(user.password)}
+    # )
+
+    # method 2: (manual): works, I just want a more maintainable version (method 1)
+    user_model: UserModel = UserModel(
+        username=user.username,
+        email=user.email,
+        firstname=user.firstname,
+        lastname=user.lastname,
+        phone=user.phone,
+        role=user.role,
+        hashed_password=hash_password(user.password),
     )
 
+    if image:
+        # saving the image in the right folder:
+        image_filepath: str = (
+            DIRS.DEFAULT_USER_IMAGE_FOLDER + f"/{user.username}.{image[0]}"
+        )
+        print(image_filepath)
+        with open(image_filepath, "wb") as fh:
+            image[1].seek(0)
+            fh.write(image[1].read())
+            user_model.image_filename = f"{user.username}.{image[0]}"
+
+    db_session.add(user_model)
     return UserCreateResponse(**user.model_dump())
 
 
@@ -136,11 +176,16 @@ def get_my_profile(
     return UserCreateResponse.from_orm(currentUser)
 
 
-@router.get("/login", tags=["users", "auth"])
+@router.get("/login", tags=["users", "auth"], name="user_login_view")
 def login_view(
     currentUser: Annotated[UserModel, Depends(get_current_user)],
     req: Request,
 ) -> HTMLResponse:
+    if currentUser:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="user already logged in, log out first;",
+        )  # TODO(bader): the login button is not supposed to be rendered when the user is logged in, maybe a redirect response is more befitting
     return templates.TemplateResponse(
         name="user_login.html",
         request=req,
@@ -156,7 +201,12 @@ def register_view(
     return templates.TemplateResponse(
         name="user_register.html",
         request=req,
-        context={"current_user": currentUser, "title": "User Register"},
+        context={
+            "current_user": currentUser,
+            "title": "User Register",
+            "roles": list(Role),
+            "emojis": ROLE_EMOJIS,
+        },
     )
 
 
@@ -188,9 +238,12 @@ def populate_users(
     for i in range(number):
         db_session.add(
             UserModel(
-                username=f"username_{i}",
-                email=f"email_{i}",
-                hashed_password=hash_password(f"secret_password_{i}"),
+                username=f"u_{i}",
+                firstname=f"firstname_{i}",
+                lastname=f"lastname_{i}",
+                phone=f"phone_{i}",
+                email=f"e_{i}",
+                hashed_password=hash_password(f"p_{i}"),
                 role=random.choice(list(Role)),
             )
         )

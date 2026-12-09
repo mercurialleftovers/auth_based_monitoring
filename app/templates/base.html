@@ -31,18 +31,27 @@
 				<!-- -->
 				<div class="flex gap-2">
 					<!-- user profile -->
-					<a href="/profile" class="hover:mouse:pointer">
-						<div class="border rounded p-1 flex items-center gap-1 hover:bg-green-200">
-							<span>👤</span>
-							<span class="hidden sm:block">profile</span>
+					{% if not user %}
+						<a href="{{url_for('user_login_view')}}" class="hover:mouse:pointer">
+								<div class="border rounded p-1 flex items-center gap-1 hover:bg-green-200">
+									<span>👤</span>
+									<span class="hidden sm:block">Log in</span>
+								</div>
+						</a>
+					{%else%}
+						<a href="/profile" class="hover:mouse:pointer">
+							<div class="border rounded p-1 flex items-center gap-1 hover:bg-green-200">
+								<img src="{{url_for('static', path=user.image_url)}}" alt="{{user.username}}'s profile picture" class="min-w-6 w-6 rounded-full">
+								<span class="hidden sm:block">{{user.firstname}} {{user.lastname}}</span>
+							</div>
+						</a>
+						<!-- user notifications -->
+						<div class="border rounded p-1 flex items-center gap-1 hover:bg-green-200 hover:mouse:pointer">
+							<span>🔔</span>
+							<span class="hidden sm:block">notifications</span>
 						</div>
-					</a>
+					{%endif%}
 
-					<!-- user notifications -->
-					<div class="border rounded p-1 flex items-center gap-1 hover:bg-green-200 hover:mouse:pointer">
-						<span>🔔</span>
-						<span class="hidden sm:block">notifications</span>
-					</div>
 				</div>
 			</div>
 
