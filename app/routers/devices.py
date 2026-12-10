@@ -138,6 +138,7 @@ def create_device(
 @router.get("/register", name="register_device_view")
 def register_device_view(
     req: Request,
+    user: Annotated[UserModel | None, Depends(get_current_user)] = None,
 ):
     return templates.TemplateResponse(
         name="device_register.html",
@@ -145,6 +146,7 @@ def register_device_view(
             "title": "add a device",
             "departments": list(Department),
             "categories": list(DeviceType),
+            "user": user,
         },
         request=req,
     )

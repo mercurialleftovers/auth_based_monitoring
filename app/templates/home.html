@@ -26,7 +26,7 @@
 												</div>
 												<!-- device image -->
 												<diV class="border rounded m-2 p-1 h-32 flex justify-center">
-													<img class="w-20" alt="{{device.name}}" src="{{url_for('static', path=device.image_url)}}"/>
+													<img class="h-30 w-auto" alt="{{device.name}}" src="{{url_for('static', path=device.image_url)}}"/>
 												</div>	
 											</div>
 
@@ -40,9 +40,9 @@
 
 											<!-- sensor real-time data -->
 											<div class="border rounded m-2 p-2 ">🌡temperature</div>
-											<div class="border rounded m-2 p-2 flex justify-between"><span id="device_{{device.id}}_temperature" class="font-mono">[temp C^0]</span>C</div>
+											<div class="border rounded m-2 p-2 flex justify-between"><span id="device_{{device.id}}_temperature" class="font-mono grow text-center">[temp C^0]</span>C</div>
 											<div class="border rounded m-2 p-2">📳vibration</div>
-											<div class="border rounded m-2 p-2 flex justify-between"><span id="device_{{device.id}}_vibration" class="font-mono">[vib]</span>mm/ms</div>
+											<div class="border rounded m-2 p-2 flex justify-between"><span id="device_{{device.id}}_vibration" class="font-mono grow text-center">[vib]</span>mm/ms</div>
 
 											<!-- tools -->
 											<div class="border rounded m-2 p-2">⚙ settings</div>

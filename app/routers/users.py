@@ -178,10 +178,10 @@ def get_my_profile(
 
 @router.get("/login", tags=["users", "auth"], name="user_login_view")
 def login_view(
-    currentUser: Annotated[UserModel, Depends(get_current_user)],
+    user: Annotated[UserModel, Depends(get_current_user)],
     req: Request,
 ) -> HTMLResponse:
-    if currentUser:
+    if user:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="user already logged in, log out first;",
@@ -189,20 +189,20 @@ def login_view(
     return templates.TemplateResponse(
         name="user_login.html",
         request=req,
-        context={"current_user": currentUser, "title": "User Login"},
+        context={"user": user, "title": "User Login"},
     )
 
 
 @router.get("/register", tags=["users", "auth"], name="register_user_view")
 def register_view(
-    currentUser: Annotated[UserModel, Depends(get_current_user)],
+    user: Annotated[UserModel, Depends(get_current_user)],
     req: Request,
 ) -> HTMLResponse:
     return templates.TemplateResponse(
         name="user_register.html",
         request=req,
         context={
-            "current_user": currentUser,
+            "user": user,
             "title": "User Register",
             "roles": list(Role),
             "emojis": ROLE_EMOJIS,

@@ -2,6 +2,9 @@
 
 {% block content %}
 
+{% if user %}
+<div>You cannot create a new user unless you log out first 😊</div>
+{% else %}
 <form action="{{url_for('register_user_api')}}" method="post" enctype="multipart/form-data" class="border rounded p-8 m-4 grid sm:grid-cols-2 items-center justify-center gap-4">
 	<label for="username">🔗username</label>
 	<input name="username"  class="px-2 border rounded"/>
@@ -36,6 +39,8 @@
 	<input type="submit" value="💾register" class="border rounded p-1 bg-blue-200 col-span-2"/>
 </form>
 <script src="{{url_for('static', path='js/form.js')}}"></script>
+
+{% endif %}
 
 {% endblock %}
 

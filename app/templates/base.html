@@ -41,7 +41,9 @@
 					{%else%}
 						<a href="/profile" class="hover:mouse:pointer">
 							<div class="border rounded p-1 flex items-center gap-1 hover:bg-green-200">
-								<img src="{{url_for('static', path=user.image_url)}}" alt="{{user.username}}'s profile picture" class="min-w-6 w-6 rounded-full">
+								<div class="w-10 h-10 border rounded-full overflow-hidden flex justify-center">	
+									<img src="{{url_for('static', path=user.image_url)}}" alt="{{user.username}}'s profile picture" class="min-h-10 h-10">
+								</div>
 								<span class="hidden sm:block">{{user.firstname}} {{user.lastname}}</span>
 							</div>
 						</a>
@@ -62,8 +64,12 @@
 			</section>
 
 			<!-- footer -->
+			{% if user %}
+			<div class="footer p-3 grid grid-cols-2 sm:grid-cols-3 gap-2 border rounded">
+			{% else %}
 			<div class="footer p-3 grid grid-cols-2 sm:grid-cols-4 gap-2 border rounded">
 				<a href="{{url_for('register_user_view')}}"><div class="p-1 border rounded text-center">👥➕add user</div></a>
+			{%endif%}
 				<a href="{{url_for('users_view')}}"><div class="p-1 border rounded text-center">👥view users</div></a>
 				<a href="{{url_for('register_device_view')}}"><div class="p-1 border rounded text-center">🖥➕ add device</div></a>
 				<!-- view devices is rendered moot by the fact that you can already view devices in the main page "/" -->
